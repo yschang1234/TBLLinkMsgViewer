@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="TblLinkMsgViewer.Core/TblLinkMsgViewer.Core.csproj" />
+  <Project Path="TblLinkMsgViewer.Tests/TblLinkMsgViewer.Tests.csproj" />
+  <Project Path="TblLinkMsgViewer.Wpf/TblLinkMsgViewer.Wpf.csproj" />
+</Solution>

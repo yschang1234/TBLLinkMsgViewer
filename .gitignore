@@ -1,0 +1,18 @@
+# Build outputs
+bin/
+obj/
+
+# User-specific files
+*.user
+*.suo
+.vs/
+
+# NuGet packages directory
+packages/
+*.nupkg
+
+# Rider / JetBrains
+.idea/
+
+# macOS
+.DS_Store
