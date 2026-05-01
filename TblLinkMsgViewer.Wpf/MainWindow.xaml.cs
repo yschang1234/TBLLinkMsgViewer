@@ -15,36 +15,59 @@ namespace TblLinkMsgViewer.Wpf;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private readonly MainViewModel _viewModel;
-    private readonly SerialPortViewModel _serialPortViewModel;
+    private readonly DualChannelViewModel _viewModel;
+    private readonly SerialPortViewModel _serialPort1;
+    private readonly SerialPortViewModel _serialPort2;
     private readonly LogService _logService;
+
+    private const string Channel1Label = "Channel 1";
+    private const string Channel2Label = "Channel 2";
 
     public MainWindow()
     {
         InitializeComponent();
 
-        var serialService = new SerialPortService();
-        _serialPortViewModel = new SerialPortViewModel(serialService);
+        // Shared log service – both channels write to the same log.
         _logService = new LogService();
 
-        _viewModel = new MainViewModel(
+        // ── Channel 1 ──────────────────────────────────────────────────────
+        _serialPort1 = new SerialPortViewModel(new SerialPortService());
+        var channel1 = new MainViewModel(
             new TblLinkMessageParser(),
             new ParseResultExportService(),
-            _serialPortViewModel,
+            _serialPort1,
             action => Dispatcher.Invoke(action),
-            _logService);
+            _logService)
+        {
+            ChannelLabel = Channel1Label
+        };
+        channel1.OnSaveRequested += OnSaveRequested;
 
-        _viewModel.OnSaveRequested += OnSaveRequested;
+        // ── Channel 2 ──────────────────────────────────────────────────────
+        _serialPort2 = new SerialPortViewModel(new SerialPortService());
+        var channel2 = new MainViewModel(
+            new TblLinkMessageParser(),
+            new ParseResultExportService(),
+            _serialPort2,
+            action => Dispatcher.Invoke(action),
+            _logService)
+        {
+            ChannelLabel = Channel2Label
+        };
+        channel2.OnSaveRequested += OnSaveRequested;
+
+        _viewModel = new DualChannelViewModel(channel1, channel2, _logService.Entries);
         DataContext = _viewModel;
 
-        // Auto-scroll log panel whenever a new entry is added.
+        // Auto-scroll unified log panel whenever a new entry is added.
         _logService.Entries.CollectionChanged += OnLogEntriesChanged;
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _logService.Entries.CollectionChanged -= OnLogEntriesChanged;
-        _serialPortViewModel.Dispose();
+        _serialPort1.Dispose();
+        _serialPort2.Dispose();
         _logService.Dispose();
         base.OnClosed(e);
     }
