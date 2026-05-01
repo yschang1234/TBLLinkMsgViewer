@@ -14,17 +14,29 @@ namespace TblLinkMsgViewer.Wpf;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private readonly SerialPortViewModel _serialPortViewModel;
 
     public MainWindow()
     {
         InitializeComponent();
 
+        var serialService = new SerialPortService();
+        _serialPortViewModel = new SerialPortViewModel(serialService);
+
         _viewModel = new MainViewModel(
             new TblLinkMessageParser(),
-            new ParseResultExportService());
+            new ParseResultExportService(),
+            _serialPortViewModel,
+            action => Dispatcher.Invoke(action));
 
         _viewModel.OnSaveRequested += OnSaveRequested;
         DataContext = _viewModel;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _serialPortViewModel.Dispose();
+        base.OnClosed(e);
     }
 
     private void OnSaveRequested(object? sender, SaveRequestedEventArgs e)

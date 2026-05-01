@@ -14,6 +14,7 @@ public class MainViewModel : ViewModelBase
 {
     private readonly IMessageParser _parser;
     private readonly ParseResultExportService _exportService;
+    private readonly Action<Action> _dispatcher;
 
     private string _hexInput = string.Empty;
     private string _statusMessage = string.Empty;
@@ -23,20 +24,39 @@ public class MainViewModel : ViewModelBase
     // Sample that matches the spec example
     public const string SampleHex = "12 34 A5 0F 3C C0";
 
-    public MainViewModel(IMessageParser parser, ParseResultExportService? exportService = null)
+    /// <param name="dispatcher">
+    /// Optional delegate used to marshal calls onto the UI thread.
+    /// When null, actions are executed inline (suitable for unit tests).
+    /// Pass <c>action =&gt; Application.Current.Dispatcher.Invoke(action)</c> from WPF.
+    /// </param>
+    public MainViewModel(IMessageParser parser,
+                         ParseResultExportService? exportService = null,
+                         SerialPortViewModel? serialPortViewModel = null,
+                         Action<Action>? dispatcher = null)
     {
         _parser = parser ?? throw new ArgumentNullException(nameof(parser));
         _exportService = exportService ?? new ParseResultExportService();
+        _dispatcher = dispatcher ?? (action => action());
 
         ParseCommand = new RelayCommand(ExecuteParse, () => !string.IsNullOrWhiteSpace(HexInput));
         LoadSampleCommand = new RelayCommand(ExecuteLoadSample);
         SaveJsonCommand = new RelayCommand(ExecuteSaveJson, () => _currentMessage is not null);
         SaveTextCommand = new RelayCommand(ExecuteSaveText, () => _currentMessage is not null);
+
+        SerialPort = serialPortViewModel;
+        if (SerialPort is not null)
+            SerialPort.HexDataReceived += OnSerialHexDataReceived;
     }
 
     // -------------------------------------------------------------------
     // Properties
     // -------------------------------------------------------------------
+
+    /// <summary>
+    /// Optional serial-port sub-ViewModel. Null when no serial service is injected.
+    /// The View binds to this to show/hide the serial-port settings panel.
+    /// </summary>
+    public SerialPortViewModel? SerialPort { get; }
 
     public string HexInput
     {
@@ -118,6 +138,16 @@ public class MainViewModel : ViewModelBase
     {
         if (_currentMessage is null) return;
         OnSaveRequested?.Invoke(this, new SaveRequestedEventArgs("txt", _exportService.ToText(_currentMessage)));
+    }
+
+    private void OnSerialHexDataReceived(object? sender, string hexData)
+    {
+        // Marshal to the UI thread before touching any observable properties.
+        _dispatcher(() =>
+        {
+            HexInput = hexData;
+            ExecuteParse();
+        });
     }
 
     /// <summary>
