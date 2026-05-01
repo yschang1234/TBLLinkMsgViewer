@@ -173,43 +173,168 @@
                    FontSize="20" FontWeight="Bold" Foreground="#1E3A5F"
                    Margin="0,0,0,10"/>
 
-        <!-- ===== Input area ===== -->
+        <!-- ===== Input area (TabControl: Manual / Serial) ===== -->
         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,0,8">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <TabControl BorderThickness="0" Background="Transparent" Padding="0">
+                <TabControl.Resources>
+                    <Style TargetType="TabItem">
+                        <Setter Property="Padding" Value="10,4"/>
+                        <Setter Property="FontSize" Value="12"/>
+                    </Style>
+                </TabControl.Resources>
 
-                <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="HEX Input"
-                           Style="{StaticResource HeaderText}" Margin="0,0,0,6"/>
+                <!-- ── Tab 1: Manual HEX Input ─────────────────────────────── -->
+                <TabItem Header="Manual Input">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                <TextBox Grid.Row="1" Grid.Column="0"
-                         x:Name="HexInputBox"
-                         Text="{Binding HexInput, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="Consolas" FontSize="14"
-                         Padding="8,6" BorderBrush="#CCCCCC" BorderThickness="1"
-                         VerticalContentAlignment="Center"
-                         ToolTip="Enter space-separated or compact HEX bytes (e.g. 12 34 A5 0F 3C C0)"/>
+                        <TextBox Grid.Column="0"
+                                 x:Name="HexInputBox"
+                                 Text="{Binding HexInput, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="Consolas" FontSize="14"
+                                 Padding="8,6" BorderBrush="#CCCCCC" BorderThickness="1"
+                                 VerticalContentAlignment="Center"
+                                 ToolTip="Enter space-separated or compact HEX bytes (e.g. 12 34 A5 0F 3C C0)"/>
 
-                <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal"
-                           VerticalAlignment="Center" Margin="8,0,0,0">
-                    <Button Content="▶ Parse" Style="{StaticResource PrimaryButton}"
-                            Command="{Binding ParseCommand}" Margin="0,0,4,0"/>
-                    <Button Content="Sample" Style="{StaticResource SecondaryButton}"
-                            Command="{Binding LoadSampleCommand}" Margin="0,0,4,0"/>
-                    <Button Content="Save JSON" Style="{StaticResource SecondaryButton}"
-                            Command="{Binding SaveJsonCommand}" Margin="0,0,4,0"
-                            x:Name="SaveJsonButton"/>
-                    <Button Content="Save TXT" Style="{StaticResource SecondaryButton}"
-                            Command="{Binding SaveTextCommand}"
-                            x:Name="SaveTxtButton"/>
-                </WrapPanel>
-            </Grid>
+                        <WrapPanel Grid.Column="1" Orientation="Horizontal"
+                                   VerticalAlignment="Center" Margin="8,0,0,0">
+                            <Button Content="▶ Parse" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding ParseCommand}" Margin="0,0,4,0"/>
+                            <Button Content="Sample" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding LoadSampleCommand}" Margin="0,0,4,0"/>
+                            <Button Content="Save JSON" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding SaveJsonCommand}" Margin="0,0,4,0"
+                                    x:Name="SaveJsonButton"/>
+                            <Button Content="Save TXT" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding SaveTextCommand}"
+                                    x:Name="SaveTxtButton"/>
+                        </WrapPanel>
+                    </Grid>
+                </TabItem>
+
+                <!-- ── Tab 2: Serial Port ──────────────────────────────────── -->
+                <TabItem Header="Serial Port">
+                    <Grid Margin="0,8,0,0" DataContext="{Binding SerialPort}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <!-- Port + Connect buttons -->
+                            <RowDefinition Height="Auto"/>
+                            <!-- General settings group -->
+                            <RowDefinition Height="Auto"/>
+                            <!-- Parity / handshake group -->
+                            <RowDefinition Height="Auto"/>
+                            <!-- Serial status -->
+                        </Grid.RowDefinitions>
+
+                        <!-- Port selection + connection controls -->
+                        <WrapPanel Grid.Row="0" Orientation="Horizontal"
+                                   VerticalAlignment="Center" Margin="0,0,0,8">
+
+                            <TextBlock Text="Port:" VerticalAlignment="Center"
+                                       Style="{StaticResource LabelText}" Margin="0,0,4,0"/>
+                            <ComboBox ItemsSource="{Binding AvailablePorts}"
+                                      SelectedItem="{Binding SelectedPort}"
+                                      Width="90" Margin="0,0,4,0" VerticalContentAlignment="Center"/>
+                            <Button Content="⟳ Refresh" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding RefreshPortsCommand}" Margin="0,0,12,0"/>
+
+                            <!-- Connection indicator dot -->
+                            <Ellipse Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,6,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#E74C3C"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                <Setter Property="Fill" Value="#27AE60"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource LabelText}">
+                                        <Setter Property="Text" Value="Disconnected"/>
+                                        <Setter Property="Foreground" Value="#E74C3C"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                <Setter Property="Text" Value="Connected"/>
+                                                <Setter Property="Foreground" Value="#27AE60"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <Button Content="▶ Connect" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding ConnectCommand}" Margin="0,0,4,0"/>
+                            <Button Content="■ Disconnect" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding DisconnectCommand}"/>
+                        </WrapPanel>
+
+                        <!-- General settings -->
+                        <GroupBox Grid.Row="1" Header="General Settings"
+                                  Foreground="#1E3A5F" FontSize="11" FontWeight="SemiBold"
+                                  Margin="0,0,0,6" Padding="8,4">
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Text="Baud Rate:" VerticalAlignment="Center"
+                                               Style="{StaticResource LabelText}"/>
+                                    <ComboBox ItemsSource="{Binding BaudRates}"
+                                              SelectedItem="{Binding SelectedBaudRate}"
+                                              Width="90" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Text="Data Bits:" VerticalAlignment="Center"
+                                               Style="{StaticResource LabelText}"/>
+                                    <ComboBox ItemsSource="{Binding DataBitsList}"
+                                              SelectedItem="{Binding SelectedDataBits}"
+                                              Width="60" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Text="Stop Bits:" VerticalAlignment="Center"
+                                               Style="{StaticResource LabelText}"/>
+                                    <ComboBox ItemsSource="{Binding StopBitsList}"
+                                              SelectedItem="{Binding SelectedStopBits}"
+                                              Width="80" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Handshake:" VerticalAlignment="Center"
+                                               Style="{StaticResource LabelText}"/>
+                                    <ComboBox ItemsSource="{Binding HandshakeList}"
+                                              SelectedItem="{Binding SelectedHandshake}"
+                                              Width="150" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                            </WrapPanel>
+                        </GroupBox>
+
+                        <!-- Parity settings -->
+                        <GroupBox Grid.Row="2" Header="Parity Settings"
+                                  Foreground="#1E3A5F" FontSize="11" FontWeight="SemiBold"
+                                  Margin="0,0,0,6" Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Parity:" VerticalAlignment="Center"
+                                           Style="{StaticResource LabelText}"/>
+                                <ComboBox ItemsSource="{Binding ParityList}"
+                                          SelectedItem="{Binding SelectedParity}"
+                                          Width="100" VerticalContentAlignment="Center"/>
+                                <TextBlock Margin="16,0,0,0" VerticalAlignment="Center"
+                                           FontSize="11" Foreground="#666666"
+                                           Text="None = no parity bit   Odd/Even = error detection   Mark/Space = fixed bit"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <!-- Serial connection status -->
+                        <Border Grid.Row="3" Background="#2C3E50" CornerRadius="4" Padding="8,4">
+                            <TextBlock Text="{Binding StatusMessage}" Foreground="White"
+                                       FontSize="11" FontFamily="Consolas"/>
+                        </Border>
+                    </Grid>
+                </TabItem>
+            </TabControl>
         </Border>
 
         <!-- ===== Parsed fields list ===== -->

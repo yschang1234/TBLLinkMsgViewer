@@ -23,7 +23,9 @@ public class MainViewModel : ViewModelBase
     // Sample that matches the spec example
     public const string SampleHex = "12 34 A5 0F 3C C0";
 
-    public MainViewModel(IMessageParser parser, ParseResultExportService? exportService = null)
+    public MainViewModel(IMessageParser parser,
+                         ParseResultExportService? exportService = null,
+                         SerialPortViewModel? serialPortViewModel = null)
     {
         _parser = parser ?? throw new ArgumentNullException(nameof(parser));
         _exportService = exportService ?? new ParseResultExportService();
@@ -32,11 +34,21 @@ public class MainViewModel : ViewModelBase
         LoadSampleCommand = new RelayCommand(ExecuteLoadSample);
         SaveJsonCommand = new RelayCommand(ExecuteSaveJson, () => _currentMessage is not null);
         SaveTextCommand = new RelayCommand(ExecuteSaveText, () => _currentMessage is not null);
+
+        SerialPort = serialPortViewModel;
+        if (SerialPort is not null)
+            SerialPort.HexDataReceived += OnSerialHexDataReceived;
     }
 
     // -------------------------------------------------------------------
     // Properties
     // -------------------------------------------------------------------
+
+    /// <summary>
+    /// Optional serial-port sub-ViewModel. Null when no serial service is injected.
+    /// The View binds to this to show/hide the serial-port settings panel.
+    /// </summary>
+    public SerialPortViewModel? SerialPort { get; }
 
     public string HexInput
     {
@@ -118,6 +130,13 @@ public class MainViewModel : ViewModelBase
     {
         if (_currentMessage is null) return;
         OnSaveRequested?.Invoke(this, new SaveRequestedEventArgs("txt", _exportService.ToText(_currentMessage)));
+    }
+
+    private void OnSerialHexDataReceived(object? sender, string hexData)
+    {
+        // Called on a background thread – update HexInput and auto-parse.
+        HexInput = hexData;
+        ExecuteParse();
     }
 
     /// <summary>

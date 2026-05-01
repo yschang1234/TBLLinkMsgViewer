@@ -1,0 +1,86 @@
+using System.IO.Ports;
+using System.Text;
+using TblLinkMsgViewer.Core.Interfaces;
+using TblLinkMsgViewer.Core.Models;
+
+namespace TblLinkMsgViewer.Core.Services;
+
+/// <summary>
+/// Wraps <see cref="System.IO.Ports.SerialPort"/> and converts received bytes into
+/// space-separated HEX strings that are forwarded via <see cref="HexDataReceived"/>.
+/// </summary>
+public sealed class SerialPortService : ISerialPortService
+{
+    private SerialPort? _port;
+    private readonly List<byte> _buffer = [];
+
+    public bool IsOpen => _port?.IsOpen ?? false;
+
+    public event EventHandler<string>? HexDataReceived;
+
+    public void Open(SerialPortSettings settings)
+    {
+        if (IsOpen)
+            throw new InvalidOperationException("Port is already open.");
+
+        _port = new SerialPort(
+            settings.PortName,
+            settings.BaudRate,
+            settings.Parity,
+            settings.DataBits,
+            settings.StopBits)
+        {
+            Handshake = settings.Handshake,
+            ReadTimeout = SerialPort.InfiniteTimeout,
+            WriteTimeout = 500,
+        };
+
+        _port.DataReceived += OnDataReceived;
+        _port.Open();
+    }
+
+    public void Close()
+    {
+        if (_port is null) return;
+        _port.DataReceived -= OnDataReceived;
+        if (_port.IsOpen)
+            _port.Close();
+        _port.Dispose();
+        _port = null;
+        _buffer.Clear();
+    }
+
+    public string[] GetAvailablePorts() => SerialPort.GetPortNames();
+
+    private void OnDataReceived(object sender, SerialDataReceivedEventArgs e)
+    {
+        if (_port is null || !_port.IsOpen) return;
+
+        try
+        {
+            int bytesToRead = _port.BytesToRead;
+            var chunk = new byte[bytesToRead];
+            _port.Read(chunk, 0, bytesToRead);
+            _buffer.AddRange(chunk);
+
+            // Emit all complete bytes accumulated so far as a hex string.
+            if (_buffer.Count > 0)
+            {
+                var sb = new StringBuilder();
+                for (int i = 0; i < _buffer.Count; i++)
+                {
+                    if (i > 0) sb.Append(' ');
+                    sb.Append(_buffer[i].ToString("X2"));
+                }
+                _buffer.Clear();
+                HexDataReceived?.Invoke(this, sb.ToString());
+            }
+        }
+        catch (Exception)
+        {
+            // Swallow I/O errors that can occur when the port is closed mid-read.
+        }
+    }
+
+    public void Dispose() => Close();
+}
