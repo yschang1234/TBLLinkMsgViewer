@@ -64,6 +64,12 @@ public class MainViewModel : ViewModelBase
     /// </summary>
     public SerialPortViewModel? SerialPort { get; }
 
+    /// <summary>
+    /// Display label for this channel (e.g. "Channel 1").
+    /// Used by the ChannelView header.
+    /// </summary>
+    public string ChannelLabel { get; init; } = string.Empty;
+
     public string HexInput
     {
         get => _hexInput;
