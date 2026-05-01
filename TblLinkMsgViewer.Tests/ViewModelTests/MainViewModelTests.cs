@@ -1,11 +1,32 @@
+using System.Collections.ObjectModel;
+using TblLinkMsgViewer.Core.Interfaces;
+using TblLinkMsgViewer.Core.Models;
 using TblLinkMsgViewer.Core.Parsers;
 using TblLinkMsgViewer.Core.ViewModels;
 
 namespace TblLinkMsgViewer.Tests.ViewModelTests;
 
+// ── Fake log service for testing ──────────────────────────────────────────────
+
+internal sealed class FakeLogService : ILogService
+{
+    public ObservableCollection<LogEntry> Entries { get; } = [];
+    public void AddLog(string message) =>
+        Entries.Add(new LogEntry { Timestamp = DateTime.Now, Message = message });
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────────────
+
 public class MainViewModelTests
 {
     private static MainViewModel CreateVm() => new(new TblLinkMessageParser());
+
+    private static (MainViewModel vm, FakeLogService log) CreateVmWithLog()
+    {
+        var log = new FakeLogService();
+        var vm = new MainViewModel(new TblLinkMessageParser(), logService: log);
+        return (vm, log);
+    }
 
     // -------------------------------------------------------------------
     // Initial state
@@ -210,5 +231,62 @@ public class MainViewModelTests
         vm.ParseCommand.Execute(null);
 
         Assert.Contains(nameof(vm.StatusMessage), raised);
+    }
+
+    // -------------------------------------------------------------------
+    // Logging
+    // -------------------------------------------------------------------
+
+    [Fact]
+    public void ParseCommand_ValidHex_AddsLogEntry()
+    {
+        var (vm, log) = CreateVmWithLog();
+        vm.HexInput = "12 34 A5 0F 3C C0";
+
+        vm.ParseCommand.Execute(null);
+
+        Assert.NotEmpty(log.Entries);
+        Assert.Contains(log.Entries, e => e.Message.Contains("Parsed successfully"));
+    }
+
+    [Fact]
+    public void ParseCommand_InvalidHex_AddsErrorLogEntry()
+    {
+        var (vm, log) = CreateVmWithLog();
+        vm.HexInput = "ZZ ZZ ZZ ZZ ZZ ZZ";
+
+        vm.ParseCommand.Execute(null);
+
+        Assert.NotEmpty(log.Entries);
+        Assert.Contains(log.Entries, e => e.Message.Contains("Parse error"));
+    }
+
+    [Fact]
+    public void LoadSampleCommand_AddsLogEntry()
+    {
+        var (vm, log) = CreateVmWithLog();
+
+        vm.LoadSampleCommand.Execute(null);
+
+        Assert.NotEmpty(log.Entries);
+        Assert.Contains(log.Entries, e => e.Message.Contains("Sample HEX loaded"));
+    }
+
+    [Fact]
+    public void WithoutLogService_LogEntries_ReturnsEmptyCollection()
+    {
+        var vm = CreateVm();
+
+        Assert.Empty(vm.LogEntries);
+    }
+
+    [Fact]
+    public void WithLogService_LogEntries_ReturnsServiceEntries()
+    {
+        var (vm, log) = CreateVmWithLog();
+        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.ParseCommand.Execute(null);
+
+        Assert.Same(log.Entries, vm.LogEntries);
     }
 }
