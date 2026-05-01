@@ -4,8 +4,8 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="TBL Link Message Viewer" Height="750" Width="1100"
-        MinHeight="600" MinWidth="900"
+        Title="TBL Link Message Viewer" Height="900" Width="1100"
+        MinHeight="700" MinWidth="900"
         Background="#F5F5F5">
 
     <Window.Resources>
@@ -166,6 +166,8 @@
             <!-- Results -->
             <RowDefinition Height="Auto"/>
             <!-- Status bar -->
+            <RowDefinition Height="180"/>
+            <!-- Log panel -->
         </Grid.RowDefinitions>
 
         <!-- ===== Title ===== -->
@@ -357,6 +359,55 @@
         <Border Grid.Row="3" Background="#2C3E50" CornerRadius="4" Padding="10,6" Margin="0,8,0,0">
             <TextBlock Text="{Binding StatusMessage}" Foreground="White" FontSize="11"
                        FontFamily="Consolas"/>
+        </Border>
+
+        <!-- ===== Log panel ===== -->
+        <Border Grid.Row="4" BorderBrush="#CCCCCC" BorderThickness="1" CornerRadius="4"
+                Margin="0,8,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Log header -->
+                <Border Grid.Row="0" Background="#2C3E50" CornerRadius="4,4,0,0" Padding="10,4">
+                    <TextBlock Text="Log" Foreground="White" FontSize="11"
+                               FontWeight="SemiBold" FontFamily="Consolas"/>
+                </Border>
+
+                <!-- Log entries -->
+                <ListBox Grid.Row="1"
+                         x:Name="LogListBox"
+                         ItemsSource="{Binding LogEntries}"
+                         Background="#1E1E1E"
+                         BorderThickness="0"
+                         Padding="4,4,4,4"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         VirtualizingPanel.IsVirtualizing="True">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="2,1"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter/>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding FormattedText}"
+                                       FontFamily="Consolas" FontSize="11"
+                                       Foreground="#D4D4D4"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
         </Border>
     </Grid>
 </Window>

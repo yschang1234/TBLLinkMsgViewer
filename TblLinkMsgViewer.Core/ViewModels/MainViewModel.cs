@@ -15,6 +15,7 @@ public class MainViewModel : ViewModelBase
     private readonly IMessageParser _parser;
     private readonly ParseResultExportService _exportService;
     private readonly Action<Action> _dispatcher;
+    private readonly ILogService? _logService;
 
     private string _hexInput = string.Empty;
     private string _statusMessage = string.Empty;
@@ -29,14 +30,19 @@ public class MainViewModel : ViewModelBase
     /// When null, actions are executed inline (suitable for unit tests).
     /// Pass <c>action =&gt; Application.Current.Dispatcher.Invoke(action)</c> from WPF.
     /// </param>
+    /// <param name="logService">
+    /// Optional log service for recording operations.  When null, logging is silently skipped.
+    /// </param>
     public MainViewModel(IMessageParser parser,
                          ParseResultExportService? exportService = null,
                          SerialPortViewModel? serialPortViewModel = null,
-                         Action<Action>? dispatcher = null)
+                         Action<Action>? dispatcher = null,
+                         ILogService? logService = null)
     {
         _parser = parser ?? throw new ArgumentNullException(nameof(parser));
         _exportService = exportService ?? new ParseResultExportService();
         _dispatcher = dispatcher ?? (action => action());
+        _logService = logService;
 
         ParseCommand = new RelayCommand(ExecuteParse, () => !string.IsNullOrWhiteSpace(HexInput));
         LoadSampleCommand = new RelayCommand(ExecuteLoadSample);
@@ -83,6 +89,16 @@ public class MainViewModel : ViewModelBase
     /// <summary>Collection bound to the results list in the View.</summary>
     public ObservableCollection<ParsedField> ParsedFields { get; } = [];
 
+    /// <summary>
+    /// Log entries produced during this session.
+    /// Bound to the log panel in the View.  Returns <see cref="ILogService.Entries"/>
+    /// when a log service is configured, or an empty collection otherwise.
+    /// </summary>
+    public ObservableCollection<LogEntry> LogEntries =>
+        _logService?.Entries ?? _emptyLogEntries;
+
+    private static readonly ObservableCollection<LogEntry> _emptyLogEntries = [];
+
     // -------------------------------------------------------------------
     // Commands
     // -------------------------------------------------------------------
@@ -111,11 +127,15 @@ public class MainViewModel : ViewModelBase
                 ParsedFields.Add(field);
 
             IsParseSuccessful = true;
-            StatusMessage = $"[{DateTime.Now:HH:mm:ss}] Parsed successfully. {ParsedFields.Count} fields found.";
+            var successMsg = $"Parsed successfully. {ParsedFields.Count} fields found.";
+            StatusMessage = $"[{DateTime.Now:HH:mm:ss}] {successMsg}";
+            AddLog(successMsg);
         }
         catch (ArgumentException ex)
         {
-            StatusMessage = $"[{DateTime.Now:HH:mm:ss}] Parse error: {ex.Message}";
+            var errorMsg = $"Parse error: {ex.Message}";
+            StatusMessage = $"[{DateTime.Now:HH:mm:ss}] {errorMsg}";
+            AddLog(errorMsg);
         }
 
         ((RelayCommand)SaveJsonCommand).RaiseCanExecuteChanged();
@@ -125,7 +145,9 @@ public class MainViewModel : ViewModelBase
     private void ExecuteLoadSample()
     {
         HexInput = SampleHex;
-        StatusMessage = $"[{DateTime.Now:HH:mm:ss}] Sample HEX loaded.";
+        const string msg = "Sample HEX loaded.";
+        StatusMessage = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+        AddLog(msg);
     }
 
     private void ExecuteSaveJson()
@@ -145,10 +167,14 @@ public class MainViewModel : ViewModelBase
         // Marshal to the UI thread before touching any observable properties.
         _dispatcher(() =>
         {
+            AddLog($"Serial data received: {hexData}");
             HexInput = hexData;
             ExecuteParse();
         });
     }
+
+    /// <summary>Adds a log entry via the injected log service (no-op when no service is set).</summary>
+    private void AddLog(string message) => _logService?.AddLog(message);
 
     /// <summary>
     /// Raised when the user requests a file save.  The View subscribes and shows a SaveFileDialog.
