@@ -26,7 +26,8 @@ public partial class MainWindow : Window
         _viewModel = new MainViewModel(
             new TblLinkMessageParser(),
             new ParseResultExportService(),
-            _serialPortViewModel);
+            _serialPortViewModel,
+            action => Dispatcher.Invoke(action));
 
         _viewModel.OnSaveRequested += OnSaveRequested;
         DataContext = _viewModel;

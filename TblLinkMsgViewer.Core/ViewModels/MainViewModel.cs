@@ -14,6 +14,7 @@ public class MainViewModel : ViewModelBase
 {
     private readonly IMessageParser _parser;
     private readonly ParseResultExportService _exportService;
+    private readonly Action<Action> _dispatcher;
 
     private string _hexInput = string.Empty;
     private string _statusMessage = string.Empty;
@@ -23,12 +24,19 @@ public class MainViewModel : ViewModelBase
     // Sample that matches the spec example
     public const string SampleHex = "12 34 A5 0F 3C C0";
 
+    /// <param name="dispatcher">
+    /// Optional delegate used to marshal calls onto the UI thread.
+    /// When null, actions are executed inline (suitable for unit tests).
+    /// Pass <c>action =&gt; Application.Current.Dispatcher.Invoke(action)</c> from WPF.
+    /// </param>
     public MainViewModel(IMessageParser parser,
                          ParseResultExportService? exportService = null,
-                         SerialPortViewModel? serialPortViewModel = null)
+                         SerialPortViewModel? serialPortViewModel = null,
+                         Action<Action>? dispatcher = null)
     {
         _parser = parser ?? throw new ArgumentNullException(nameof(parser));
         _exportService = exportService ?? new ParseResultExportService();
+        _dispatcher = dispatcher ?? (action => action());
 
         ParseCommand = new RelayCommand(ExecuteParse, () => !string.IsNullOrWhiteSpace(HexInput));
         LoadSampleCommand = new RelayCommand(ExecuteLoadSample);
@@ -134,9 +142,12 @@ public class MainViewModel : ViewModelBase
 
     private void OnSerialHexDataReceived(object? sender, string hexData)
     {
-        // Called on a background thread – update HexInput and auto-parse.
-        HexInput = hexData;
-        ExecuteParse();
+        // Marshal to the UI thread before touching any observable properties.
+        _dispatcher(() =>
+        {
+            HexInput = hexData;
+            ExecuteParse();
+        });
     }
 
     /// <summary>

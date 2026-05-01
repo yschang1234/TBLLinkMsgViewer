@@ -76,9 +76,13 @@ public sealed class SerialPortService : ISerialPortService
                 HexDataReceived?.Invoke(this, sb.ToString());
             }
         }
-        catch (Exception)
+        catch (IOException)
         {
             // Swallow I/O errors that can occur when the port is closed mid-read.
+        }
+        catch (InvalidOperationException)
+        {
+            // Swallow errors that occur if the port is disposed while we are reading.
         }
     }
 
