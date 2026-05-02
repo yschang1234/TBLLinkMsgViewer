@@ -24,10 +24,13 @@ public class MainViewModelTests
 
     private static MainViewModel CreateVm() => new(new TblLinkMessageParser());
 
-    private static (MainViewModel vm, FakeLogService log) CreateVmWithLog()
+    private static (MainViewModel vm, FakeLogService log) CreateVmWithLog(string channelLabel = "")
     {
         var log = new FakeLogService();
-        var vm = new MainViewModel(new TblLinkMessageParser(), logService: log);
+        var vm = new MainViewModel(new TblLinkMessageParser(), logService: log)
+        {
+            ChannelLabel = channelLabel
+        };
         return (vm, log);
     }
 
@@ -292,5 +295,20 @@ public class MainViewModelTests
         vm.ParseCommand.Execute(null);
 
         Assert.Same(log.Entries, vm.LogEntries);
+    }
+
+    [Fact]
+    public void ParseCommand_WithChannelLabel_AddsChannelPrefixToLog()
+    {
+        var (vm1, log1) = CreateVmWithLog("Channel 1");
+        vm1.HexInput = ValidHex;
+        vm1.ParseCommand.Execute(null);
+
+        var (vm2, log2) = CreateVmWithLog("Channel 2");
+        vm2.HexInput = ValidHex;
+        vm2.ParseCommand.Execute(null);
+
+        Assert.Contains(log1.Entries, e => e.Message.StartsWith("[CH1] ", StringComparison.Ordinal));
+        Assert.Contains(log2.Entries, e => e.Message.StartsWith("[CH2] ", StringComparison.Ordinal));
     }
 }

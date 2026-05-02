@@ -19,10 +19,28 @@
             <!-- Log panel -->
         </Grid.RowDefinitions>
 
-        <!-- ===== Title ===== -->
-        <TextBlock Grid.Row="0" Text="TBL Link Message Viewer"
-                   FontSize="20" FontWeight="Bold" Foreground="#1E3A5F"
-                   Margin="0,0,0,10"/>
+        <!-- ===== Title + unified serial connection controls ===== -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="TBL Link Message Viewer"
+                       FontSize="20" FontWeight="Bold" Foreground="#1E3A5F"
+                       VerticalAlignment="Center"/>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Serial:" Foreground="#1E3A5F" FontWeight="SemiBold"
+                           Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding UnifiedConnectionStatus}" Foreground="#2C3E50"
+                           Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <Button Content="▶ Connect" Command="{Binding ConnectAllCommand}"
+                        Padding="12,5" Margin="0,0,6,0"/>
+                <Button Content="■ Disconnect" Command="{Binding DisconnectAllCommand}"
+                        Padding="12,5"/>
+            </StackPanel>
+        </Grid>
 
         <!-- ===== Two-channel panels (left / right) ===== -->
         <Grid Grid.Row="1">

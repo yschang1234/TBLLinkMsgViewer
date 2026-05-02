@@ -13,6 +13,7 @@ public partial class App : Application
 
 	protected override void OnStartup(StartupEventArgs e)
 	{
+		ShutdownMode = ShutdownMode.OnMainWindowClose;
 		DispatcherUnhandledException += OnDispatcherUnhandledException;
 		AppDomain.CurrentDomain.UnhandledException += OnCurrentDomainUnhandledException;
 		TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -25,6 +26,9 @@ public partial class App : Application
 		AppDomain.CurrentDomain.UnhandledException -= OnCurrentDomainUnhandledException;
 		TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
 		base.OnExit(e);
+
+		// Ensure no lingering foreground thread keeps the process alive and locking build outputs.
+		Environment.Exit(e.ApplicationExitCode);
 	}
 
 	private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

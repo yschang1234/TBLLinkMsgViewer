@@ -207,7 +207,32 @@ public class MainViewModel : ViewModelBase
     }
 
     /// <summary>Adds a log entry via the injected log service (no-op when no service is set).</summary>
-    private void AddLog(string message) => _logService?.AddLog(message);
+    private void AddLog(string message)
+    {
+        var channelTag = ResolveChannelTag();
+        var prefixed = string.IsNullOrWhiteSpace(channelTag)
+            ? message
+            : $"[{channelTag}] {message}";
+
+        _logService?.AddLog(prefixed);
+    }
+
+    private string ResolveChannelTag()
+    {
+        if (string.Equals(ChannelLabel, "Channel 1", StringComparison.OrdinalIgnoreCase))
+            return "CH1";
+
+        if (string.Equals(ChannelLabel, "Channel 2", StringComparison.OrdinalIgnoreCase))
+            return "CH2";
+
+        foreach (var ch in ChannelLabel)
+        {
+            if (char.IsDigit(ch))
+                return $"CH{ch}";
+        }
+
+        return string.Empty;
+    }
 
     /// <summary>
     /// Raised when the user requests a file save.  The View subscribes and shows a SaveFileDialog.

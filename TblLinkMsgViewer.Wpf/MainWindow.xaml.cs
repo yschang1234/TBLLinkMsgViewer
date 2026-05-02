@@ -1,6 +1,8 @@
 ﻿using System.IO;
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using TblLinkMsgViewer.Core.Parsers;
 using TblLinkMsgViewer.Core.Services;
@@ -66,10 +68,14 @@ public partial class MainWindow : Window
 
         _viewModel = new DualChannelViewModel(channel1, channel2, _logService.Entries);
         DataContext = _viewModel;
+
+        _viewModel.LogEntries.CollectionChanged += OnLogEntriesChanged;
+        Loaded += (_, _) => ScrollLogToBottom();
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        _viewModel.LogEntries.CollectionChanged -= OnLogEntriesChanged;
         BindingOperations.DisableCollectionSynchronization(_logService.Entries);
 
         try
@@ -108,5 +114,23 @@ public partial class MainWindow : Window
             MessageBox.Show($"Saved to:\n{dlg.FileName}", "Save Successful",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
+    }
+
+    private void OnLogEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action is NotifyCollectionChangedAction.Add or NotifyCollectionChangedAction.Reset)
+            ScrollLogToBottom();
+    }
+
+    private void ScrollLogToBottom()
+    {
+        if (_viewModel.LogEntries.Count == 0)
+            return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            var lastItem = _viewModel.LogEntries[^1];
+            LogListBox.ScrollIntoView(lastItem);
+        }, DispatcherPriority.Background);
     }
 }
