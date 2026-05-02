@@ -20,23 +20,43 @@ public sealed class SerialPortService : ISerialPortService
 
     public void Open(SerialPortSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+
         if (IsOpen)
             throw new InvalidOperationException("Port is already open.");
 
-        _port = new SerialPort(
-            settings.PortName,
-            settings.BaudRate,
-            settings.Parity,
-            settings.DataBits,
-            settings.StopBits)
-        {
-            Handshake = settings.Handshake,
-            ReadTimeout = SerialPort.InfiniteTimeout,
-            WriteTimeout = 500,
-        };
+        if (string.IsNullOrWhiteSpace(settings.PortName))
+            throw new ArgumentException("Port name must not be empty.", nameof(settings));
 
-        _port.DataReceived += OnDataReceived;
-        _port.Open();
+        SerialPort? candidate = null;
+        try
+        {
+            candidate = new SerialPort(
+                settings.PortName,
+                settings.BaudRate,
+                settings.Parity,
+                settings.DataBits,
+                settings.StopBits)
+            {
+                Handshake = settings.Handshake,
+                ReadTimeout = SerialPort.InfiniteTimeout,
+                WriteTimeout = 500,
+            };
+
+            candidate.DataReceived += OnDataReceived;
+            candidate.Open();
+            _port = candidate;
+        }
+        catch
+        {
+            if (candidate is not null)
+            {
+                candidate.DataReceived -= OnDataReceived;
+                candidate.Dispose();
+            }
+
+            throw;
+        }
     }
 
     public void Close()
@@ -73,7 +93,16 @@ public sealed class SerialPortService : ISerialPortService
                     sb.Append(_buffer[i].ToString("X2"));
                 }
                 _buffer.Clear();
-                HexDataReceived?.Invoke(this, sb.ToString());
+
+                // Never let subscriber exceptions tear down the process from a background serial thread.
+                try
+                {
+                    HexDataReceived?.Invoke(this, sb.ToString());
+                }
+                catch
+                {
+                    // Ignore subscriber errors to keep serial I/O loop alive.
+                }
             }
         }
         catch (IOException)
@@ -83,6 +112,10 @@ public sealed class SerialPortService : ISerialPortService
         catch (InvalidOperationException)
         {
             // Swallow errors that occur if the port is disposed while we are reading.
+        }
+        catch
+        {
+            // Defensive catch: serial drivers can throw non-IO exceptions on unstable links.
         }
     }
 

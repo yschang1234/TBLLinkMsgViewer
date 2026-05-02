@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading;
 using TblLinkMsgViewer.Core.Interfaces;
 using TblLinkMsgViewer.Core.Models;
 
@@ -17,11 +18,14 @@ namespace TblLinkMsgViewer.Core.Services;
 public sealed class LogService : ILogService, IDisposable
 {
     private readonly object _fileLock = new();
+    private readonly SynchronizationContext? _syncContext;
     private string _currentDateHour = string.Empty;
     private StreamWriter? _writer;
 
     public LogService(string? logDirectory = null)
     {
+        _syncContext = SynchronizationContext.Current;
+
         LogDirectory = logDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "TBLLinkMsgViewer", "Logs");
@@ -38,7 +42,20 @@ public sealed class LogService : ILogService, IDisposable
     public void AddLog(string message)
     {
         var entry = new LogEntry { Timestamp = DateTime.Now, Message = message };
-        Entries.Add(entry);
+
+        if (_syncContext is not null && !ReferenceEquals(_syncContext, SynchronizationContext.Current))
+        {
+            _syncContext.Send(static state =>
+            {
+                var (entries, logEntry) = ((ObservableCollection<LogEntry>, LogEntry))state!;
+                entries.Add(logEntry);
+            }, (Entries, entry));
+        }
+        else
+        {
+            Entries.Add(entry);
+        }
+
         WriteToFile(entry);
     }
 

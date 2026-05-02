@@ -180,6 +180,40 @@ public class SerialPortViewModel : ViewModelBase, IDisposable
     private void OnHexDataReceived(object? sender, string hexData)
         => HexDataReceived?.Invoke(this, hexData);
 
+    /// <summary>
+    /// Returns a snapshot of the current serial-port settings.
+    /// </summary>
+    public SerialPortSettings GetCurrentSettings()
+        => new()
+        {
+            PortName = SelectedPort,
+            BaudRate = SelectedBaudRate,
+            DataBits = SelectedDataBits,
+            StopBits = SelectedStopBits,
+            Parity = SelectedParity,
+            Handshake = SelectedHandshake,
+        };
+
+    /// <summary>
+    /// Applies saved serial-port settings to this ViewModel.
+    /// </summary>
+    public void ApplySettings(SerialPortSettings settings)
+    {
+        if (settings is null)
+            return;
+
+        // Keep previously selected port visible even if it is currently disconnected.
+        if (!string.IsNullOrWhiteSpace(settings.PortName) && !AvailablePorts.Contains(settings.PortName))
+            AvailablePorts.Add(settings.PortName);
+
+        SelectedPort = settings.PortName;
+        SelectedBaudRate = BaudRates.Contains(settings.BaudRate) ? settings.BaudRate : 9600;
+        SelectedDataBits = DataBitsList.Contains(settings.DataBits) ? settings.DataBits : 8;
+        SelectedStopBits = StopBitsList.Contains(settings.StopBits) ? settings.StopBits : StopBits.One;
+        SelectedParity = ParityList.Contains(settings.Parity) ? settings.Parity : Parity.None;
+        SelectedHandshake = HandshakeList.Contains(settings.Handshake) ? settings.Handshake : Handshake.None;
+    }
+
     public void Dispose()
     {
         _service.HexDataReceived -= OnHexDataReceived;

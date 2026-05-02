@@ -1,11 +1,11 @@
-﻿using System.Collections.Specialized;
-using System.IO;
+﻿using System.IO;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Data;
 using Microsoft.Win32;
 using TblLinkMsgViewer.Core.Parsers;
 using TblLinkMsgViewer.Core.Services;
 using TblLinkMsgViewer.Core.ViewModels;
+using TblLinkMsgViewer.Wpf.Services;
 
 namespace TblLinkMsgViewer.Wpf;
 
@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private readonly SerialPortViewModel _serialPort1;
     private readonly SerialPortViewModel _serialPort2;
     private readonly LogService _logService;
+    private readonly AppSettingsStore _settingsStore;
+    private readonly object _logEntriesSyncRoot = new();
 
     private const string Channel1Label = "Channel 1";
     private const string Channel2Label = "Channel 2";
@@ -27,11 +29,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        _settingsStore = new AppSettingsStore();
+        var persistedSettings = _settingsStore.Load();
+
         // Shared log service – both channels write to the same log.
         _logService = new LogService();
+        BindingOperations.EnableCollectionSynchronization(_logService.Entries, _logEntriesSyncRoot);
 
         // ── Channel 1 ──────────────────────────────────────────────────────
         _serialPort1 = new SerialPortViewModel(new SerialPortService());
+        _serialPort1.ApplySettings(persistedSettings.Channel1);
         var channel1 = new MainViewModel(
             new TblLinkMessageParser(),
             new ParseResultExportService(),
@@ -45,6 +52,7 @@ public partial class MainWindow : Window
 
         // ── Channel 2 ──────────────────────────────────────────────────────
         _serialPort2 = new SerialPortViewModel(new SerialPortService());
+        _serialPort2.ApplySettings(persistedSettings.Channel2);
         var channel2 = new MainViewModel(
             new TblLinkMessageParser(),
             new ParseResultExportService(),
@@ -58,24 +66,29 @@ public partial class MainWindow : Window
 
         _viewModel = new DualChannelViewModel(channel1, channel2, _logService.Entries);
         DataContext = _viewModel;
-
-        // Auto-scroll unified log panel whenever a new entry is added.
-        _logService.Entries.CollectionChanged += OnLogEntriesChanged;
     }
 
     protected override void OnClosed(EventArgs e)
     {
-        _logService.Entries.CollectionChanged -= OnLogEntriesChanged;
-        _serialPort1.Dispose();
-        _serialPort2.Dispose();
-        _logService.Dispose();
-        base.OnClosed(e);
-    }
+        BindingOperations.DisableCollectionSynchronization(_logService.Entries);
 
-    private void OnLogEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        if (e.Action == NotifyCollectionChangedAction.Add && LogListBox.Items.Count > 0)
-            LogListBox.ScrollIntoView(LogListBox.Items[^1]);
+        try
+        {
+            _settingsStore.Save(new PersistedAppSettings
+            {
+                Channel1 = _serialPort1.GetCurrentSettings(),
+                Channel2 = _serialPort2.GetCurrentSettings(),
+            });
+        }
+        catch
+        {
+            // Do not fail window shutdown if settings cannot be persisted.
+        }
+
+        try { _serialPort1.Dispose(); } catch { }
+        try { _serialPort2.Dispose(); } catch { }
+        try { _logService.Dispose(); } catch { }
+        base.OnClosed(e);
     }
 
     private void OnSaveRequested(object? sender, SaveRequestedEventArgs e)

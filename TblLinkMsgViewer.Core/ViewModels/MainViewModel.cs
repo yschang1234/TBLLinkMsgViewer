@@ -143,6 +143,12 @@ public class MainViewModel : ViewModelBase
             StatusMessage = $"[{DateTime.Now:HH:mm:ss}] {errorMsg}";
             AddLog(errorMsg);
         }
+        catch (Exception ex)
+        {
+            var errorMsg = $"Unexpected parse error: {ex.Message}";
+            StatusMessage = $"[{DateTime.Now:HH:mm:ss}] {errorMsg}";
+            AddLog(errorMsg);
+        }
 
         ((RelayCommand)SaveJsonCommand).RaiseCanExecuteChanged();
         ((RelayCommand)SaveTextCommand).RaiseCanExecuteChanged();
@@ -170,13 +176,34 @@ public class MainViewModel : ViewModelBase
 
     private void OnSerialHexDataReceived(object? sender, string hexData)
     {
-        // Marshal to the UI thread before touching any observable properties.
-        _dispatcher(() =>
+        try
         {
-            AddLog($"Serial data received: {hexData}");
-            HexInput = hexData;
-            ExecuteParse();
-        });
+            // Marshal to the UI thread before touching any observable properties.
+            _dispatcher(() =>
+            {
+                AddLog($"Serial data received: {hexData}");
+                HexInput = hexData;
+                ExecuteParse();
+            });
+        }
+        catch (Exception ex)
+        {
+            var errorMsg = $"Serial receive handling error: {ex.Message}";
+
+            // Error path can run on a background serial thread, so marshal before touching UI-bound state.
+            try
+            {
+                _dispatcher(() =>
+                {
+                    StatusMessage = $"[{DateTime.Now:HH:mm:ss}] {errorMsg}";
+                    AddLog(errorMsg);
+                });
+            }
+            catch
+            {
+                // Last-resort guard to avoid crashing from secondary exception handling failures.
+            }
+        }
     }
 
     /// <summary>Adds a log entry via the injected log service (no-op when no service is set).</summary>
