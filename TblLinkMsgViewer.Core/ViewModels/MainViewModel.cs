@@ -22,8 +22,8 @@ public class MainViewModel : ViewModelBase
     private bool _isParseSuccessful;
     private TblLinkMessage? _currentMessage;
 
-    // Sample that matches the spec example
-    public const string SampleHex = "12 34 A5 0F 3C C0";
+    // Sample frame aligned with nibble-restored decoding rules.
+    public const string SampleHex = "6C 2D CC 1E FF FF 00 00 00 00 FF FF 00 E1 00";
 
     /// <param name="dispatcher">
     /// Optional delegate used to marshal calls onto the UI thread.

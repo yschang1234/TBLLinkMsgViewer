@@ -11,6 +11,9 @@ namespace TblLinkMsgViewer.Core.Services;
 /// </summary>
 public sealed class SerialPortService : ISerialPortService
 {
+    private const int FrameSize = 15;
+    private const byte FrameStartByte = 0x6C;
+
     private SerialPort? _port;
     private readonly List<byte> _buffer = [];
 
@@ -83,16 +86,33 @@ public sealed class SerialPortService : ISerialPortService
             _port.Read(chunk, 0, bytesToRead);
             _buffer.AddRange(chunk);
 
-            // Emit all complete bytes accumulated so far as a hex string.
-            if (_buffer.Count > 0)
+            // Re-synchronize at frame start marker (0x6C), then emit fixed 15-byte frames.
+            while (true)
             {
+                int startIndex = _buffer.IndexOf(FrameStartByte);
+
+                // No start marker in current buffer, wait for new data.
+                if (startIndex < 0)
+                {
+                    _buffer.Clear();
+                    break;
+                }
+
+                // Drop noise before frame start marker.
+                if (startIndex > 0)
+                    _buffer.RemoveRange(0, startIndex);
+
+                // Need full frame from start marker.
+                if (_buffer.Count < FrameSize)
+                    break;
+
                 var sb = new StringBuilder();
-                for (int i = 0; i < _buffer.Count; i++)
+                for (int i = 0; i < FrameSize; i++)
                 {
                     if (i > 0) sb.Append(' ');
                     sb.Append(_buffer[i].ToString("X2"));
                 }
-                _buffer.Clear();
+                _buffer.RemoveRange(0, FrameSize);
 
                 // Never let subscriber exceptions tear down the process from a background serial thread.
                 try

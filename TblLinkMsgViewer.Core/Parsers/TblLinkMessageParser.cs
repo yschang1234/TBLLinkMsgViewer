@@ -4,48 +4,15 @@ using TblLinkMsgViewer.Core.Models;
 namespace TblLinkMsgViewer.Core.Parsers;
 
 /// <summary>
-/// Parses a fixed-length 6-byte TBL Link output message using the temporary
-/// byte-mapping defined in the specification.
-///
-/// Byte layout:
-///   0 – TFM Address
-///   1 – TFM Configuration
-///   2 – Data Bits Received From SSI
-///   3 – Status Bits Received From SSI
-///   4 – Data Bits To Send To SSI
-///   5 – Status Bits To Send To SSI
+/// Parses a fixed-length 15-byte TBL Link output message.
+/// Values are restored with low-nibble-first logic because high nibbles can include processing traces.
 /// </summary>
 public class TblLinkMessageParser : IMessageParser
 {
-    public const int RequiredLength = 6;
+    public const int RequiredLength = 15;
+    public const byte RequiredHeader = 0x6C;
 
-    // Bit labels for "Status Bits Received From SSI" (Byte 3)
-    private static readonly string[] SsiReceivedStatusBitLabels =
-    [
-        "Command Valid",       // Bit0
-        "Link-A RX OK",        // Bit1
-        "Link-B RX OK",        // Bit2
-        "Control Permitted",   // Bit3
-        "Reserved",            // Bit4
-        "Reserved",            // Bit5
-        "Reserved",            // Bit6
-        "Reserved",            // Bit7
-    ];
-
-    // Bit labels for "Status Bits To Send To SSI" (Byte 5)
-    private static readonly string[] SsiSendStatusBitLabels =
-    [
-        "TFM Normal",          // Bit0
-        "Field Device OK",     // Bit1
-        "Link-A TX OK",        // Bit2
-        "Link-B TX OK",        // Bit3
-        "Config Error",        // Bit4
-        "Comm Error",          // Bit5
-        "Internal Diag Error", // Bit6
-        "Fail-Safe Active",    // Bit7
-    ];
-
-    // Generic data-bit labels (Bit7..Bit0)
+    // Generic data-bit labels (Bit0..Bit7)
     private static readonly string[] GenericBitLabels =
         Enumerable.Range(0, 8).Select(i => $"Bit{i}").ToArray();
 
@@ -58,7 +25,7 @@ public class TblLinkMessageParser : IMessageParser
         if (string.IsNullOrWhiteSpace(hex))
             throw new ArgumentException("HEX input must not be empty.", nameof(hex));
 
-        // Accept both "12 34 A5 0F 3C C0" and "1234A50F3CC0"
+        // Accept both spaced and compact hex.
         string normalized = hex.Replace(" ", "").Replace("-", "").Trim();
 
         if (normalized.Length == 0)
@@ -89,33 +56,67 @@ public class TblLinkMessageParser : IMessageParser
                 $"Message too short. Expected at least {RequiredLength} bytes, got {data.Length}.",
                 nameof(data));
 
+        if (data[0] != RequiredHeader)
+            throw new ArgumentException(
+                $"Invalid frame header. Expected 0x{RequiredHeader:X2}, got 0x{data[0]:X2}.",
+                nameof(data));
+
+        byte codeByteA = (byte)(((data[2] & 0x03) << 4) | (data[1] & 0x0F));
+        byte codeByteB = (byte)(data[3] & 0x0F);
+
+        byte scanMask = RestoreLowNibbleByte(data[4], data[5]);
+        byte scanConfig = RestoreLowNibbleByte(data[8], data[9]);
+        byte dataHi = RestoreLowNibbleByte(data[10], data[11]);
+        byte dataLo = (byte)(((data[13] & 0x01) << 4) | (data[12] & 0x0F));
+
+        byte runtimeFlags = (byte)((((data[13] >> 2) & 0x07) << 2) | ((data[2] >> 6) & 0x03));
+
         return new TblLinkMessage
         {
-            TfmAddress = BuildField("TFM Address", data[0],
-                "Currently operating TFM configuration address", GenericBitLabels),
+            TfmAddress = BuildField(
+                "TFM Address",
+                codeByteA,
+                "CodeByteA restored from B1 low nibble and B2 low 2 bits.",
+                GenericBitLabels),
 
-            TfmConfiguration = BuildField("TFM Configuration", data[1],
-                "TFM configuration state set via Config Board", GenericBitLabels),
+            TfmConfiguration = BuildField(
+                "TFM Configuration",
+                codeByteB,
+                $"CodeByteB restored from B3 low nibble. ScanConfig=0x{scanConfig:X2}.",
+                GenericBitLabels),
 
-            SsiReceivedDataBits = BuildField("SSI Received Data Bits", data[2],
-                "Actual control command data sent from SSI to this TFM", GenericBitLabels),
+            SsiReceiveDataBits = BuildField(
+                "SSI RX Data Bits",
+                dataHi,
+                "DataHi restored from B10/B11 low nibbles.",
+                GenericBitLabels),
 
-            SsiReceivedStatusBits = BuildField("SSI Received Status Bits", data[3],
-                "Status information sent together with control command from SSI",
-                SsiReceivedStatusBitLabels),
+            SsiReceiveStatusBits = BuildField(
+                "SSI RX Status Bits",
+                dataLo,
+                "DataLo restored from B12 low nibble plus B13 bit0 extension.",
+                GenericBitLabels),
 
-            SsiSendDataBits = BuildField("SSI Send Data Bits", data[4],
-                "Field-device status response that TFM reports back to SSI", GenericBitLabels),
+            SsiTransmitDataBits = BuildField(
+                "SSI TX Data Bits",
+                scanMask,
+                "ScanMask restored from B4/B5 low nibbles.",
+                GenericBitLabels),
 
-            SsiSendStatusBits = BuildField("SSI Send Status Bits", data[5],
-                "TFM health / link diagnostic status reported to SSI",
-                SsiSendStatusBitLabels),
+            SsiTransmitStatusBits = BuildField(
+                "SSI TX Status Bits",
+                runtimeFlags,
+                "RuntimeFlags partial field restored from B2 bits6-7 and B13 bits2-4.",
+                GenericBitLabels),
         };
     }
 
     // -------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------
+
+    private static byte RestoreLowNibbleByte(byte lowNibbleSource, byte highNibbleSource) =>
+        (byte)(((highNibbleSource & 0x0F) << 4) | (lowNibbleSource & 0x0F));
 
     private static ParsedField BuildField(string name, byte value, string description, string[] bitLabels)
     {

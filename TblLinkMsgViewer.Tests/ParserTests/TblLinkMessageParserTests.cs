@@ -5,136 +5,90 @@ namespace TblLinkMsgViewer.Tests.ParserTests;
 public class TblLinkMessageParserTests
 {
     private readonly TblLinkMessageParser _parser = new();
-
-    // -------------------------------------------------------------------
-    // Happy path – space-separated HEX
-    // -------------------------------------------------------------------
+    private const string ValidFrameHex = "6C 2D CC 1E FF FF 00 00 00 00 FF FF 00 E1 00";
 
     [Fact]
-    public void ParseHex_SpaceSeparated_ReturnsCorrectFields()
+    public void ParseHex_ReferenceFrame_RestoresExpectedGuiValues()
     {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
+        var msg = _parser.ParseHex(ValidFrameHex);
 
-        Assert.Equal(0x12, msg.TfmAddress.RawValue);
-        Assert.Equal(0x34, msg.TfmConfiguration.RawValue);
-        Assert.Equal(0xA5, msg.SsiReceivedDataBits.RawValue);
-        Assert.Equal(0x0F, msg.SsiReceivedStatusBits.RawValue);
-        Assert.Equal(0x3C, msg.SsiSendDataBits.RawValue);
-        Assert.Equal(0xC0, msg.SsiSendStatusBits.RawValue);
+        Assert.Equal(0x0D, msg.TfmAddress.RawValue);
+        Assert.Equal(0x0E, msg.TfmConfiguration.RawValue);
+        Assert.Equal(0xFF, msg.SsiReceiveDataBits.RawValue);
+        Assert.Equal(0x10, msg.SsiReceiveStatusBits.RawValue);
+        Assert.Equal(0xFF, msg.SsiTransmitDataBits.RawValue);
+        Assert.Equal(0x03, msg.SsiTransmitStatusBits.RawValue);
     }
 
-    // -------------------------------------------------------------------
-    // Happy path – compact (no spaces) HEX
-    // -------------------------------------------------------------------
-
     [Fact]
-    public void ParseHex_Compact_ReturnsCorrectFields()
+    public void ParseHex_Compact_ReturnsRestoredFields()
     {
-        var msg = _parser.ParseHex("1234A50F3CC0");
+        var msg = _parser.ParseHex("6C2DCC1EFFFF00000000FFFF00E100");
 
-        Assert.Equal(0x12, msg.TfmAddress.RawValue);
-        Assert.Equal(0xC0, msg.SsiSendStatusBits.RawValue);
+        Assert.Equal(0x0D, msg.TfmAddress.RawValue);
+        Assert.Equal(0x03, msg.SsiTransmitStatusBits.RawValue);
     }
 
-    // -------------------------------------------------------------------
-    // Lower-case HEX
-    // -------------------------------------------------------------------
-
     [Fact]
-    public void ParseHex_LowerCase_ReturnsCorrectFields()
+    public void ParseHex_LowerCase_ReturnsRestoredFields()
     {
-        var msg = _parser.ParseHex("1234a50f3cc0");
+        var msg = _parser.ParseHex("6c2dcc1effff00000000ffff00e100");
 
-        Assert.Equal(0xA5, msg.SsiReceivedDataBits.RawValue);
+        Assert.Equal(0x10, msg.SsiReceiveStatusBits.RawValue);
     }
 
-    // -------------------------------------------------------------------
-    // AllFields count
-    // -------------------------------------------------------------------
-
     [Fact]
-    public void ParseHex_AllFields_ReturnsSixFields()
+    public void ParseHex_AllFields_ReturnsSixGuiFields()
     {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
+        var msg = _parser.ParseHex(ValidFrameHex);
         Assert.Equal(6, msg.AllFields.Count);
     }
 
-    // -------------------------------------------------------------------
-    // Bit decomposition
-    // -------------------------------------------------------------------
-
     [Fact]
-    public void ParseHex_SsiReceivedDataBits_CorrectBits()
+    public void ParseHex_SsiReceiveStatusBits_CorrectBits()
     {
-        // 0xA5 = 1010_0101
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
-        var bits = msg.SsiReceivedDataBits.Bits;
+        var msg = _parser.ParseHex(ValidFrameHex);
+        var bits = msg.SsiReceiveStatusBits.Bits;
 
         Assert.Equal(8, bits.Count);
-        Assert.True(bits[0].IsOn);   // Bit0 = 1
-        Assert.False(bits[1].IsOn);  // Bit1 = 0
-        Assert.True(bits[2].IsOn);   // Bit2 = 1
-        Assert.False(bits[3].IsOn);  // Bit3 = 0
-        Assert.False(bits[4].IsOn);  // Bit4 = 0
-        Assert.True(bits[5].IsOn);   // Bit5 = 1
-        Assert.False(bits[6].IsOn);  // Bit6 = 0
-        Assert.True(bits[7].IsOn);   // Bit7 = 1
+        Assert.False(bits[0].IsOn);
+        Assert.False(bits[1].IsOn);
+        Assert.False(bits[2].IsOn);
+        Assert.False(bits[3].IsOn);
+        Assert.True(bits[4].IsOn);
+        Assert.False(bits[5].IsOn);
+        Assert.False(bits[6].IsOn);
+        Assert.False(bits[7].IsOn);
     }
 
     [Fact]
-    public void ParseHex_SsiReceivedStatusBits_BitLabels()
+    public void ParseHex_TfmConfigurationDescription_ContainsScanConfig()
     {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
-        var bits = msg.SsiReceivedStatusBits.Bits;
-
-        Assert.Equal("Command Valid", bits[0].Label);
-        Assert.Equal("Link-A RX OK", bits[1].Label);
-        Assert.Equal("Link-B RX OK", bits[2].Label);
-        Assert.Equal("Control Permitted", bits[3].Label);
+        var msg = _parser.ParseHex(ValidFrameHex);
+        Assert.Contains("ScanConfig=0x00", msg.TfmConfiguration.Description);
     }
-
-    [Fact]
-    public void ParseHex_SsiSendStatusBits_BitLabels()
-    {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
-        var bits = msg.SsiSendStatusBits.Bits;
-
-        Assert.Equal("TFM Normal", bits[0].Label);
-        Assert.Equal("Field Device OK", bits[1].Label);
-        Assert.Equal("Link-A TX OK", bits[2].Label);
-        Assert.Equal("Link-B TX OK", bits[3].Label);
-        Assert.Equal("Config Error", bits[4].Label);
-        Assert.Equal("Comm Error", bits[5].Label);
-        Assert.Equal("Internal Diag Error", bits[6].Label);
-        Assert.Equal("Fail-Safe Active", bits[7].Label);
-    }
-
-    // -------------------------------------------------------------------
-    // Formatted value properties
-    // -------------------------------------------------------------------
 
     [Fact]
     public void ParseHex_HexValueProperty_FormattedCorrectly()
     {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
-        Assert.Equal("0x12", msg.TfmAddress.HexValue);
-        Assert.Equal("0xA5", msg.SsiReceivedDataBits.HexValue);
+        var msg = _parser.ParseHex(ValidFrameHex);
+        Assert.Equal("0x0D", msg.TfmAddress.HexValue);
+        Assert.Equal("0x10", msg.SsiReceiveStatusBits.HexValue);
     }
 
     [Fact]
     public void ParseHex_BinaryValueProperty_FormattedCorrectly()
     {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
-        // 0xA5 = 165 = 1010_0101
-        Assert.Equal("10100101", msg.SsiReceivedDataBits.BinaryValue);
+        var msg = _parser.ParseHex(ValidFrameHex);
+        Assert.Equal("00010000", msg.SsiReceiveStatusBits.BinaryValue);
     }
 
     [Fact]
     public void ParseHex_DecimalValueProperty_Correct()
     {
-        var msg = _parser.ParseHex("12 34 A5 0F 3C C0");
-        Assert.Equal(0x12, msg.TfmAddress.DecimalValue);
-        Assert.Equal(0xC0, msg.SsiSendStatusBits.DecimalValue);
+        var msg = _parser.ParseHex(ValidFrameHex);
+        Assert.Equal(13, msg.TfmAddress.DecimalValue);
+        Assert.Equal(3, msg.SsiTransmitStatusBits.DecimalValue);
     }
 
     // -------------------------------------------------------------------
@@ -156,7 +110,7 @@ public class TblLinkMessageParserTests
     [Fact]
     public void ParseHex_InvalidCharacters_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => _parser.ParseHex("GG HH II JJ KK LL"));
+        Assert.Throws<ArgumentException>(() => _parser.ParseHex("GG 25 82 34 56 78 00 00 1A 2B 3C 4D 5E 19 00"));
     }
 
     [Fact]
@@ -168,8 +122,13 @@ public class TblLinkMessageParserTests
     [Fact]
     public void ParseHex_TooShort_ThrowsArgumentException()
     {
-        // Only 3 bytes – needs 6
-        Assert.Throws<ArgumentException>(() => _parser.ParseHex("12 34 A5"));
+        Assert.Throws<ArgumentException>(() => _parser.ParseHex("6C 25 82 34"));
+    }
+
+    [Fact]
+    public void ParseHex_InvalidHeader_ThrowsArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() => _parser.ParseHex("00 25 82 34 56 78 00 00 1A 2B 3C 4D 5E 19 00"));
     }
 
     [Fact]

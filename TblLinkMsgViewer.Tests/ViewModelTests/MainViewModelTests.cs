@@ -19,6 +19,9 @@ internal sealed class FakeLogService : ILogService
 
 public class MainViewModelTests
 {
+    private const string ValidHex = "6C 2D CC 1E FF FF 00 00 00 00 FF FF 00 E1 00";
+    private const string ValidHex2 = "6C 21 80 12 34 56 00 00 78 9A BC DE F1 03 00";
+
     private static MainViewModel CreateVm() => new(new TblLinkMessageParser());
 
     private static (MainViewModel vm, FakeLogService log) CreateVmWithLog()
@@ -61,7 +64,7 @@ public class MainViewModelTests
     public void ParseCommand_ValidHex_FillsParsedFields()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
 
         vm.ParseCommand.Execute(null);
 
@@ -72,7 +75,7 @@ public class MainViewModelTests
     public void ParseCommand_ValidHex_SetsIsParseSuccessfulTrue()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
 
         vm.ParseCommand.Execute(null);
 
@@ -83,7 +86,7 @@ public class MainViewModelTests
     public void ParseCommand_ValidHex_StatusMessageContainsParsedSuccessfully()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
 
         vm.ParseCommand.Execute(null);
 
@@ -94,12 +97,12 @@ public class MainViewModelTests
     public void ParseCommand_ValidHex_ParsedFieldsHaveExpectedValues()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
 
         vm.ParseCommand.Execute(null);
 
         Assert.Equal("TFM Address", vm.ParsedFields[0].Name);
-        Assert.Equal(0x12, vm.ParsedFields[0].RawValue);
+        Assert.Equal(0x0D, vm.ParsedFields[0].RawValue);
     }
 
     // -------------------------------------------------------------------
@@ -110,7 +113,7 @@ public class MainViewModelTests
     public void ParseCommand_InvalidHex_ParsedFieldsRemainsEmpty()
     {
         var vm = CreateVm();
-        vm.HexInput = "ZZ ZZ ZZ ZZ ZZ ZZ";
+        vm.HexInput = "ZZ 25 82 34 56 78 00 00 1A 2B 3C 4D 5E 19 00";
 
         vm.ParseCommand.Execute(null);
 
@@ -121,7 +124,7 @@ public class MainViewModelTests
     public void ParseCommand_InvalidHex_IsParseSuccessfulRemainseFalse()
     {
         var vm = CreateVm();
-        vm.HexInput = "ZZ ZZ ZZ ZZ ZZ ZZ";
+        vm.HexInput = "ZZ 25 82 34 56 78 00 00 1A 2B 3C 4D 5E 19 00";
 
         vm.ParseCommand.Execute(null);
 
@@ -132,7 +135,7 @@ public class MainViewModelTests
     public void ParseCommand_InvalidHex_StatusMessageContainsError()
     {
         var vm = CreateVm();
-        vm.HexInput = "ZZ ZZ ZZ ZZ ZZ ZZ";
+        vm.HexInput = "ZZ 25 82 34 56 78 00 00 1A 2B 3C 4D 5E 19 00";
 
         vm.ParseCommand.Execute(null);
 
@@ -143,7 +146,7 @@ public class MainViewModelTests
     public void ParseCommand_TooShortHex_ReportsError()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5";
+        vm.HexInput = "6C 25 82 34";
 
         vm.ParseCommand.Execute(null);
 
@@ -168,7 +171,7 @@ public class MainViewModelTests
     public void ParseCommand_WhenHexInputNotEmpty_CanExecute()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
 
         Assert.True(vm.ParseCommand.CanExecute(null));
     }
@@ -181,14 +184,15 @@ public class MainViewModelTests
     public void ParseCommand_CalledTwice_SecondResultReplaceFirst()
     {
         var vm = CreateVm();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
         vm.ParseCommand.Execute(null);
 
-        vm.HexInput = "FF FF FF FF FF FF";
+        vm.HexInput = ValidHex2;
         vm.ParseCommand.Execute(null);
 
         Assert.Equal(6, vm.ParsedFields.Count);
-        Assert.Equal(0xFF, vm.ParsedFields[0].RawValue);
+        Assert.Equal(0x01, vm.ParsedFields[0].RawValue);
+        Assert.Equal(0x02, vm.ParsedFields[5].RawValue);
     }
 
     // -------------------------------------------------------------------
@@ -225,7 +229,7 @@ public class MainViewModelTests
     {
         var vm = CreateVm();
         var raised = new List<string?>();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
         vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
         vm.ParseCommand.Execute(null);
@@ -241,7 +245,7 @@ public class MainViewModelTests
     public void ParseCommand_ValidHex_AddsLogEntry()
     {
         var (vm, log) = CreateVmWithLog();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
 
         vm.ParseCommand.Execute(null);
 
@@ -253,7 +257,7 @@ public class MainViewModelTests
     public void ParseCommand_InvalidHex_AddsErrorLogEntry()
     {
         var (vm, log) = CreateVmWithLog();
-        vm.HexInput = "ZZ ZZ ZZ ZZ ZZ ZZ";
+        vm.HexInput = "ZZ 25 82 34 56 78 00 00 1A 2B 3C 4D 5E 19 00";
 
         vm.ParseCommand.Execute(null);
 
@@ -284,7 +288,7 @@ public class MainViewModelTests
     public void WithLogService_LogEntries_ReturnsServiceEntries()
     {
         var (vm, log) = CreateVmWithLog();
-        vm.HexInput = "12 34 A5 0F 3C C0";
+        vm.HexInput = ValidHex;
         vm.ParseCommand.Execute(null);
 
         Assert.Same(log.Entries, vm.LogEntries);
